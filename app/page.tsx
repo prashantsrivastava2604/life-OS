@@ -41,7 +41,7 @@ export default async function Home() {
 
       <ActivityFeed activities={dashboard.activities} />
       {dashboard.dataMode === "demo" && <p className="demo-note">Preview dashboard · Sign in to see your saved progress</p>}
-      {dashboard.dataMode === "schema-needed" && <p className="connect-note">Your account is connected. Run <code>supabase/schema.sql</code> in the Supabase SQL Editor to load your personal dashboard.</p>}
+      {dashboard.dataMode === "schema-needed" && <p className="connect-note">Your account is connected. Run <code>supabase/migrations/20261207_goal_check_ins.sql</code> in the Supabase SQL Editor to enable goal check-ins.</p>}
     </DashboardShell>
   );
 }
