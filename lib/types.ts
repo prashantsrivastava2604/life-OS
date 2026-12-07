@@ -7,6 +7,7 @@ export type DashboardSnapshot = {
   categories: DevelopmentCategory[];
   goals: Goal[];
   dueCheckIns: Goal[];
+  remindersReady: boolean;
   activities: Activity[];
   userEmail: string | null;
   dataMode: "demo" | "connected" | "schema-needed";

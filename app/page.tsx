@@ -27,8 +27,8 @@ export default async function Home() {
         {dashboard.dataMode === "connected" ? <ProgressForm categories={dashboard.categories} /> : <Link className="button-primary" href="/login"><span>＋</span> Log progress</Link>}
       </div>
 
-      {dashboard.dataMode === "connected" && <CheckInReminders goals={dashboard.dueCheckIns} />}
-      {dashboard.dataMode === "connected" && <ReminderRefresh />}
+      {dashboard.dataMode === "connected" && dashboard.remindersReady && <CheckInReminders goals={dashboard.dueCheckIns} />}
+      {dashboard.dataMode === "connected" && dashboard.remindersReady && <ReminderRefresh />}
 
       <section className="metric-grid" aria-label="Progress overview">
         {dashboard.overviewMetrics.map((metric) => <MetricCard key={metric.label} metric={metric} />)}
@@ -36,12 +36,13 @@ export default async function Home() {
 
       <section className="dashboard-grid">
         <RadarPanel categories={dashboard.categories} editable={dashboard.dataMode === "connected"} />
-        <GoalsPanel goals={dashboard.goals} categories={dashboard.categories} editable={dashboard.dataMode === "connected"} />
+        <GoalsPanel goals={dashboard.goals} categories={dashboard.categories} editable={dashboard.dataMode === "connected"} remindersEnabled={dashboard.remindersReady} />
       </section>
 
       <ActivityFeed activities={dashboard.activities} />
       {dashboard.dataMode === "demo" && <p className="demo-note">Preview dashboard · Sign in to see your saved progress</p>}
-      {dashboard.dataMode === "schema-needed" && <p className="connect-note">Your account is connected. Run <code>supabase/migrations/20261207_goal_check_ins.sql</code> in the Supabase SQL Editor to enable goal check-ins.</p>}
+      {dashboard.dataMode === "connected" && !dashboard.remindersReady && <p className="connect-note">Your dashboard data is connected. Run <code>supabase/migrations/20261207_goal_check_ins.sql</code> in the Supabase SQL Editor to turn on automatic goal check-ins.</p>}
+      {dashboard.dataMode === "schema-needed" && <p className="connect-note">Your account is signed in, but the LifeOS tables are not available yet. Run <code>supabase/schema.sql</code> in the Supabase SQL Editor.</p>}
     </DashboardShell>
   );
 }
