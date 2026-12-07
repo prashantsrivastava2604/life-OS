@@ -31,7 +31,7 @@ export default async function Home() {
 
       {dashboard.dataMode === "connected" && dashboard.remindersReady && <CheckInReminders goals={dashboard.dueCheckIns} />}
       {dashboard.dataMode === "connected" && dashboard.remindersReady && <ReminderRefresh />}
-      {dashboard.dataMode === "connected" && dashboard.remindersReady && <PushNotificationSettings />}
+      {dashboard.dataMode === "connected" && dashboard.remindersReady && <PushNotificationSettings pushReady={dashboard.pushReady} />}
       {dashboard.dataMode === "connected" && <KnowledgeReview dueItems={dashboard.dueKnowledgeReviews} ready={dashboard.knowledgeReady} />}
 
       <section className="metric-grid" aria-label="Progress overview">

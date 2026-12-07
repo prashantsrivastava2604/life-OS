@@ -10,7 +10,7 @@ function decodeApplicationKey(encoded: string) {
   return Uint8Array.from(window.atob(base64), (character) => character.charCodeAt(0));
 }
 
-export function PushNotificationSettings() {
+export function PushNotificationSettings({ pushReady }: { pushReady: boolean }) {
   const [status, setStatus] = useState<PushStatus>("checking");
   const [message, setMessage] = useState("");
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -91,11 +91,12 @@ export function PushNotificationSettings() {
       <p className="eyebrow">STAY ON TRACK</p>
       <h2 id="push-settings-heading">Phone reminders</h2>
       <p className="muted">Get a notification when an active goal check-in is due, even when LifeOS is closed.</p>
-      {!supported && <p className="push-hint">This browser does not support push. On iPhone, add LifeOS to your Home Screen and open it there to enable notifications (iOS 16.4 or later).</p>}
+      {!pushReady && <p className="push-hint">Run <code>supabase/migrations/20261207_push_notifications.sql</code> in Supabase to enable device notifications.</p>}
+      {pushReady && !supported && <p className="push-hint">This browser does not support push. On iPhone, add LifeOS to your Home Screen and open it there to enable notifications (iOS 16.4 or later).</p>}
       {supported && !publicKey && <p className="push-hint">Push delivery needs the VAPID keys configured on the server.</p>}
       {message && <p className="push-message" role="status">{message}</p>}
     </div>
-    {supported && <button className="button-secondary" type="button" disabled={status === "working"} onClick={status === "enabled" ? disable : enable}>
+    {pushReady && supported && <button className="button-secondary" type="button" disabled={status === "working"} onClick={status === "enabled" ? disable : enable}>
       {status === "working" ? "Saving…" : status === "enabled" ? "Turn off on this device" : "Enable phone reminders"}
     </button>}
   </section>;

@@ -9,7 +9,7 @@ type GoalCheckInRow = Pick<import("@/lib/supabase/database.types").Database["pub
 type ActivityRow = Pick<import("@/lib/supabase/database.types").Database["public"]["Tables"]["activity_entries"]["Row"], "id" | "title" | "detail" | "duration_minutes" | "happened_at" | "category_id">;
 
 function demoSnapshot(): DashboardSnapshot {
-  return { categories: demoCategories, goals: demoGoals, dueCheckIns: [], dueKnowledgeReviews: [], remindersReady: false, knowledgeReady: false, activities: demoActivities, userEmail: null, dataMode: "demo", overviewMetrics: demoMetrics };
+  return { categories: demoCategories, goals: demoGoals, dueCheckIns: [], dueKnowledgeReviews: [], remindersReady: false, pushReady: false, knowledgeReady: false, activities: demoActivities, userEmail: null, dataMode: "demo", overviewMetrics: demoMetrics };
 }
 
 function formatDate(value: string | null) {
@@ -34,7 +34,7 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
 
   if (categoryResult.error || goalResult.error || activityResult.error) {
     return {
-      categories: [], goals: [], dueCheckIns: [], dueKnowledgeReviews: [], remindersReady: false, knowledgeReady: false, activities: [], userEmail: email, dataMode: "schema-needed",
+      categories: [], goals: [], dueCheckIns: [], dueKnowledgeReviews: [], remindersReady: false, pushReady: false, knowledgeReady: false, activities: [], userEmail: email, dataMode: "schema-needed",
       overviewMetrics: [
         { label: "Growth score", value: "—", detail: "Set up your database", icon: "↗", tone: "violet" },
         { label: "Active goals", value: "—", detail: "Set up your database", icon: "◎", tone: "blue" },
@@ -47,9 +47,15 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
   const categoryRows = (categoryResult.data ?? []) as CategoryRow[];
   const categoryById = new Map(categoryRows.map((category) => [category.id, category]));
   const { data: weekActivity } = await supabase.from("activity_entries").select("duration_minutes,happened_at").gte("happened_at", weekStart);
-  const { data: checkInRows, error: checkInError } = await supabase.from("goals").select("id,check_in_interval_days,next_check_in_at").eq("status", "active");
+  const [checkInResult, pushResult, knowledgeResult] = await Promise.all([
+    supabase.from("goals").select("id,check_in_interval_days,next_check_in_at").eq("status", "active"),
+    supabase.from("push_subscriptions").select("id").limit(0),
+    supabase.from("knowledge_items").select("id,title,prompt,answer,interval_days,repetition_count,next_review_at").not("next_review_at", "is", null).lte("next_review_at", new Date().toISOString()).order("next_review_at").limit(10),
+  ]);
+  const { data: checkInRows, error: checkInError } = checkInResult;
   const remindersReady = !checkInError;
-  const { data: knowledgeRows, error: knowledgeError } = await supabase.from("knowledge_items").select("id,title,prompt,answer,interval_days,repetition_count,next_review_at").not("next_review_at", "is", null).lte("next_review_at", new Date().toISOString()).order("next_review_at").limit(10);
+  const pushReady = !pushResult.error;
+  const { data: knowledgeRows, error: knowledgeError } = knowledgeResult;
   const knowledgeReady = !knowledgeError;
   const checkInsByGoalId = new Map(((checkInRows ?? []) as GoalCheckInRow[]).map((row) => [row.id, row]));
   const categoryData: DevelopmentCategory[] = categoryRows.map((category) => ({ id: category.id, name: category.name, score: category.score, change: "—", color: category.color }));
@@ -97,5 +103,5 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
     { label: "Time invested", value: `${(weeklyMinutes / 60).toFixed(1)}h`, detail: "Recent logged activity", icon: "◷", tone: "amber" },
   ];
 
-  return { categories: categoryData, goals: goalData, dueCheckIns, dueKnowledgeReviews, remindersReady, knowledgeReady, activities: activityData, userEmail: email, dataMode: "connected", overviewMetrics: metrics };
+  return { categories: categoryData, goals: goalData, dueCheckIns, dueKnowledgeReviews, remindersReady, pushReady, knowledgeReady, activities: activityData, userEmail: email, dataMode: "connected", overviewMetrics: metrics };
 }

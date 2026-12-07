@@ -10,6 +10,7 @@ export type DashboardSnapshot = {
   dueCheckIns: Goal[];
   dueKnowledgeReviews: KnowledgeItem[];
   remindersReady: boolean;
+  pushReady: boolean;
   knowledgeReady: boolean;
   activities: Activity[];
   userEmail: string | null;
