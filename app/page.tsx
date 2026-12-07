@@ -7,6 +7,8 @@ import { getDashboardSnapshot } from "@/lib/dashboard";
 import { connection } from "next/server";
 import Link from "next/link";
 import { ProgressForm } from "@/components/dashboard/progress-form";
+import { CheckInReminders } from "@/components/dashboard/check-in-reminders";
+import { ReminderRefresh } from "@/components/dashboard/reminder-refresh";
 
 export const instant = false;
 
@@ -24,6 +26,9 @@ export default async function Home() {
         </div>
         {dashboard.dataMode === "connected" ? <ProgressForm categories={dashboard.categories} /> : <Link className="button-primary" href="/login"><span>＋</span> Log progress</Link>}
       </div>
+
+      {dashboard.dataMode === "connected" && <CheckInReminders goals={dashboard.dueCheckIns} />}
+      {dashboard.dataMode === "connected" && <ReminderRefresh />}
 
       <section className="metric-grid" aria-label="Progress overview">
         {dashboard.overviewMetrics.map((metric) => <MetricCard key={metric.label} metric={metric} />)}

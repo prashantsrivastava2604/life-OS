@@ -71,10 +71,12 @@ See `.env.example`. `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISH
 2. In the Supabase Dashboard, open **SQL Editor**, paste `supabase/schema.sql`, and run it. This creates V1 tables, user-isolated RLS policies, indexes, and starter categories for existing and new users.
 3. Run `npm run dev`, open `/login`, and create an account or sign in. If email confirmation is enabled, confirm the link before signing in.
 
-The dashboard uses sample data until a user signs in. After sign-in, it reads that user's categories, goals, and activity entries through RLS. Signed-in users can log activities, create goals, update goal progress, mark goals complete, add development areas, and edit area names, colors, and scores.
+The dashboard uses sample data until a user signs in. After sign-in, it reads that user's categories, goals, and activity entries through RLS. Signed-in users can log activities, create goals, update goal progress, mark goals complete, add development areas, and edit area names, colors, and scores. Goals have an adjustable check-in interval (seven days by default); due check-ins appear when you open LifeOS, and refresh every 15 minutes while the page is open.
+
+If you already ran the schema before goal check-ins were added, run `supabase/migrations/20261207_goal_check_ins.sql` in the SQL Editor to add the reminder columns. New installations can keep using `supabase/schema.sql`.
 
 ## Security and deployment
 
 Environment files are ignored by Git; only `.env.example` is intentionally tracked. The app has Supabase client code and local project settings, but the database schema must still be applied in the Supabase dashboard. The project can be deployed to Vercel after adding environment variables in the deployment project. GitHub and Vercel have not been connected or verified.
 
-Before production, add password recovery and completed-goal history, refine empty and loading states, and verify responsive behavior with more real user data.
+Before production, add password recovery and completed-goal history, refine empty and loading states, and decide whether to add email or push delivery for reminders when LifeOS is closed.

@@ -16,6 +16,12 @@ function value(formData: FormData, name: string) {
   return typeof field === "string" ? field.trim() : "";
 }
 
+function isValidDateOnly(date: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+}
+
 function databaseError(code: string | undefined) {
   if (code === "23505") return "That category name is already in use.";
   if (code === "23503" || code === "P0001") return "Choose a development area from your account.";
@@ -50,10 +56,14 @@ export async function createGoal(_previous: ActionState, formData: FormData): Pr
   const title = value(formData, "title");
   const categoryId = value(formData, "categoryId") || null;
   const dueOn = value(formData, "dueOn") || null;
+  const rawInterval = value(formData, "checkInIntervalDays");
+  const checkInIntervalDays = rawInterval ? Number(rawInterval) : 7;
   if (!title || title.length > 200) return { error: "Add a goal title (up to 200 characters)." };
-  if (dueOn && (!/^\d{4}-\d{2}-\d{2}$/.test(dueOn) || Number.isNaN(Date.parse(`${dueOn}T00:00:00Z`)))) return { error: "Choose a valid due date." };
+  if (dueOn && !isValidDateOnly(dueOn)) return { error: "Choose a valid due date." };
+  if (!Number.isInteger(checkInIntervalDays) || checkInIntervalDays < 1 || checkInIntervalDays > 365) return { error: "Choose a reminder gap between 1 and 365 days." };
 
-  const { error } = await supabase.from("goals").insert({ title, category_id: categoryId, due_on: dueOn });
+  const nextCheckInAt = new Date(Date.now() + checkInIntervalDays * 24 * 60 * 60 * 1000).toISOString();
+  const { error } = await supabase.from("goals").insert({ title, category_id: categoryId, due_on: dueOn, check_in_interval_days: checkInIntervalDays, next_check_in_at: nextCheckInAt });
   if (error) return { error: databaseError(error.code) };
   revalidatePath("/");
   return { success: "Goal added." };
@@ -67,8 +77,17 @@ export async function updateGoalProgress(_previous: ActionState, formData: FormD
   const rawProgress = value(formData, "progress");
   const progress = Number(rawProgress);
   if (!id || !rawProgress || !Number.isInteger(progress) || progress < 0 || progress > 100) return { error: "Choose a progress value from 0 to 100." };
+  const rawInterval = value(formData, "checkInIntervalDays");
+  const checkInIntervalDays = rawInterval ? Number(rawInterval) : 7;
+  if (!Number.isInteger(checkInIntervalDays) || checkInIntervalDays < 1 || checkInIntervalDays > 365) return { error: "Choose a reminder gap between 1 and 365 days." };
 
-  const { data, error } = await supabase.from("goals").update({ progress }).eq("id", id).select("id").maybeSingle();
+  const now = new Date();
+  const { data, error } = await supabase.from("goals").update({
+    progress,
+    check_in_interval_days: checkInIntervalDays,
+    last_check_in_at: now.toISOString(),
+    next_check_in_at: new Date(now.getTime() + checkInIntervalDays * 24 * 60 * 60 * 1000).toISOString(),
+  }).eq("id", id).select("id").maybeSingle();
   if (error) return { error: databaseError(error.code) };
   if (!data) return { error: "That goal wasn’t found in your account." };
   revalidatePath("/");
@@ -81,11 +100,32 @@ export async function completeGoal(_previous: ActionState, formData: FormData): 
 
   const id = value(formData, "id");
   if (!id) return { error: "That goal wasn’t found." };
-  const { data, error } = await supabase.from("goals").update({ progress: 100, status: "completed" }).eq("id", id).select("id").maybeSingle();
+  const { data, error } = await supabase.from("goals").update({ progress: 100, status: "completed", last_check_in_at: new Date().toISOString(), next_check_in_at: null }).eq("id", id).select("id").maybeSingle();
   if (error) return { error: databaseError(error.code) };
   if (!data) return { error: "That goal wasn’t found in your account." };
   revalidatePath("/");
   return { success: "Goal completed." };
+}
+
+export async function answerGoalCheckIn(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  const supabase = await getAuthenticatedClient();
+  if (!supabase) return { error: "Please sign in before answering a goal check-in." };
+
+  const id = value(formData, "id");
+  const answer = value(formData, "answer");
+  if (!id || !["completed", "not-yet"].includes(answer)) return { error: "Choose one of the check-in responses." };
+  const { data: goal, error: lookupError } = await supabase.from("goals").select("id,check_in_interval_days").eq("id", id).eq("status", "active").maybeSingle();
+  if (lookupError) return { error: "We couldn’t load that goal. Please try again." };
+  if (!goal) return { error: "That goal isn’t active in your account." };
+
+  const now = new Date();
+  const updates = answer === "completed"
+    ? { progress: 100, status: "completed", last_check_in_at: now.toISOString(), next_check_in_at: null }
+    : { last_check_in_at: now.toISOString(), next_check_in_at: new Date(now.getTime() + goal.check_in_interval_days * 24 * 60 * 60 * 1000).toISOString() };
+  const { error } = await supabase.from("goals").update(updates).eq("id", goal.id);
+  if (error) return { error: databaseError(error.code) };
+  revalidatePath("/");
+  return { success: answer === "completed" ? "Goal completed. Nice work." : "Got it. I’ll check in again later." };
 }
 
 export async function createCategory(_previous: ActionState, formData: FormData): Promise<ActionState> {

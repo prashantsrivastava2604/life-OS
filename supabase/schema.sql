@@ -1,4 +1,4 @@
--- LifeOS V1.0 schema. Run once in Supabase SQL Editor.
+-- LifeOS V1.0 schema and upgrades. Safe to re-run in the Supabase SQL Editor.
 create extension if not exists pgcrypto;
 
 create table if not exists public.development_categories (
@@ -21,9 +21,29 @@ create table if not exists public.goals (
   progress smallint not null default 0 check (progress between 0 and 100),
   due_on date,
   status text not null default 'active' check (status in ('active', 'completed', 'archived')),
+  check_in_interval_days smallint not null default 7 check (check_in_interval_days between 1 and 365),
+  next_check_in_at timestamptz default (now() + interval '7 days'),
+  last_check_in_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Upgrade goals created before check-in reminders were added.
+alter table public.goals add column if not exists check_in_interval_days smallint not null default 7;
+alter table public.goals add column if not exists next_check_in_at timestamptz default (now() + interval '7 days');
+alter table public.goals add column if not exists last_check_in_at timestamptz;
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'goals_check_in_interval_days_check'
+      and conrelid = 'public.goals'::regclass
+  ) then
+    alter table public.goals add constraint goals_check_in_interval_days_check
+      check (check_in_interval_days between 1 and 365);
+  end if;
+end;
+$$;
 
 create table if not exists public.activity_entries (
   id uuid primary key default gen_random_uuid(),
@@ -38,6 +58,7 @@ create table if not exists public.activity_entries (
 
 create index if not exists development_categories_user_order_idx on public.development_categories(user_id, sort_order);
 create index if not exists goals_user_status_due_idx on public.goals(user_id, status, due_on);
+create index if not exists goals_user_next_check_in_idx on public.goals(user_id, next_check_in_at) where status = 'active';
 create index if not exists activity_entries_user_happened_idx on public.activity_entries(user_id, happened_at desc);
 
 create or replace function public.set_updated_at()

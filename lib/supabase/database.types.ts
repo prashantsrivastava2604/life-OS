@@ -10,9 +10,9 @@ export type Database = {
         Relationships: [];
       };
       goals: {
-        Row: { id: string; user_id: string; category_id: string | null; title: string; progress: number; due_on: string | null; status: string; created_at: string; updated_at: string };
-        Insert: { id?: string; user_id?: string; category_id?: string | null; title: string; progress?: number; due_on?: string | null; status?: string; created_at?: string; updated_at?: string };
-        Update: { id?: string; user_id?: string; category_id?: string | null; title?: string; progress?: number; due_on?: string | null; status?: string; created_at?: string; updated_at?: string };
+        Row: { id: string; user_id: string; category_id: string | null; title: string; progress: number; due_on: string | null; status: string; check_in_interval_days: number; next_check_in_at: string | null; last_check_in_at: string | null; created_at: string; updated_at: string };
+        Insert: { id?: string; user_id?: string; category_id?: string | null; title: string; progress?: number; due_on?: string | null; status?: string; check_in_interval_days?: number; next_check_in_at?: string | null; last_check_in_at?: string | null; created_at?: string; updated_at?: string };
+        Update: { id?: string; user_id?: string; category_id?: string | null; title?: string; progress?: number; due_on?: string | null; status?: string; check_in_interval_days?: number; next_check_in_at?: string | null; last_check_in_at?: string | null; created_at?: string; updated_at?: string };
         Relationships: [{ foreignKeyName: "goals_category_id_fkey"; columns: ["category_id"]; isOneToOne: false; referencedRelation: "development_categories"; referencedColumns: ["id"] }];
       };
       activity_entries: {
