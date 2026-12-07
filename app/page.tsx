@@ -9,6 +9,8 @@ import Link from "next/link";
 import { ProgressForm } from "@/components/dashboard/progress-form";
 import { CheckInReminders } from "@/components/dashboard/check-in-reminders";
 import { ReminderRefresh } from "@/components/dashboard/reminder-refresh";
+import { PushNotificationSettings } from "@/components/dashboard/push-notification-settings";
+import { KnowledgeReview } from "@/components/dashboard/knowledge-review";
 
 export const instant = false;
 
@@ -29,6 +31,8 @@ export default async function Home() {
 
       {dashboard.dataMode === "connected" && dashboard.remindersReady && <CheckInReminders goals={dashboard.dueCheckIns} />}
       {dashboard.dataMode === "connected" && dashboard.remindersReady && <ReminderRefresh />}
+      {dashboard.dataMode === "connected" && dashboard.remindersReady && <PushNotificationSettings />}
+      {dashboard.dataMode === "connected" && <KnowledgeReview dueItems={dashboard.dueKnowledgeReviews} ready={dashboard.knowledgeReady} />}
 
       <section className="metric-grid" aria-label="Progress overview">
         {dashboard.overviewMetrics.map((metric) => <MetricCard key={metric.label} metric={metric} />)}

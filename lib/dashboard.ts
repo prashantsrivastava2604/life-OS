@@ -1,5 +1,5 @@
 import { activities as demoActivities, categories as demoCategories, goals as demoGoals, overviewMetrics as demoMetrics } from "@/lib/dashboard-data";
-import type { Activity, DashboardSnapshot, DevelopmentCategory, Goal, Metric } from "@/lib/types";
+import type { Activity, DashboardSnapshot, DevelopmentCategory, Goal, KnowledgeItem, Metric } from "@/lib/types";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
 
@@ -9,7 +9,7 @@ type GoalCheckInRow = Pick<import("@/lib/supabase/database.types").Database["pub
 type ActivityRow = Pick<import("@/lib/supabase/database.types").Database["public"]["Tables"]["activity_entries"]["Row"], "id" | "title" | "detail" | "duration_minutes" | "happened_at" | "category_id">;
 
 function demoSnapshot(): DashboardSnapshot {
-  return { categories: demoCategories, goals: demoGoals, dueCheckIns: [], remindersReady: false, activities: demoActivities, userEmail: null, dataMode: "demo", overviewMetrics: demoMetrics };
+  return { categories: demoCategories, goals: demoGoals, dueCheckIns: [], dueKnowledgeReviews: [], remindersReady: false, knowledgeReady: false, activities: demoActivities, userEmail: null, dataMode: "demo", overviewMetrics: demoMetrics };
 }
 
 function formatDate(value: string | null) {
@@ -34,7 +34,7 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
 
   if (categoryResult.error || goalResult.error || activityResult.error) {
     return {
-      categories: [], goals: [], dueCheckIns: [], remindersReady: false, activities: [], userEmail: email, dataMode: "schema-needed",
+      categories: [], goals: [], dueCheckIns: [], dueKnowledgeReviews: [], remindersReady: false, knowledgeReady: false, activities: [], userEmail: email, dataMode: "schema-needed",
       overviewMetrics: [
         { label: "Growth score", value: "—", detail: "Set up your database", icon: "↗", tone: "violet" },
         { label: "Active goals", value: "—", detail: "Set up your database", icon: "◎", tone: "blue" },
@@ -49,6 +49,8 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
   const { data: weekActivity } = await supabase.from("activity_entries").select("duration_minutes,happened_at").gte("happened_at", weekStart);
   const { data: checkInRows, error: checkInError } = await supabase.from("goals").select("id,check_in_interval_days,next_check_in_at").eq("status", "active");
   const remindersReady = !checkInError;
+  const { data: knowledgeRows, error: knowledgeError } = await supabase.from("knowledge_items").select("id,title,prompt,answer,interval_days,repetition_count,next_review_at").not("next_review_at", "is", null).lte("next_review_at", new Date().toISOString()).order("next_review_at").limit(10);
+  const knowledgeReady = !knowledgeError;
   const checkInsByGoalId = new Map(((checkInRows ?? []) as GoalCheckInRow[]).map((row) => [row.id, row]));
   const categoryData: DevelopmentCategory[] = categoryRows.map((category) => ({ id: category.id, name: category.name, score: category.score, change: "—", color: category.color }));
   const goalData: Goal[] = ((goalResult.data ?? []) as GoalRow[]).map((goal) => ({
@@ -63,6 +65,15 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
     nextCheckInAt: checkInsByGoalId.get(goal.id)?.next_check_in_at ?? null,
   }));
   const dueCheckIns = remindersReady ? goalData.filter((goal) => goal.nextCheckInAt && Date.parse(goal.nextCheckInAt) <= Date.now()) : [];
+  const dueKnowledgeReviews: KnowledgeItem[] = knowledgeReady ? (knowledgeRows ?? []).map((item) => ({
+    id: item.id,
+    title: item.title,
+    prompt: item.prompt,
+    answer: item.answer,
+    intervalDays: item.interval_days,
+    repetitionCount: item.repetition_count,
+    nextReviewAt: item.next_review_at ?? new Date().toISOString(),
+  })) : [];
   const activityRows = (activityResult.data ?? []) as ActivityRow[];
   const activityData: Activity[] = activityRows.map((activity, index) => {
     const category = activity.category_id ? categoryById.get(activity.category_id) : undefined;
@@ -86,5 +97,5 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
     { label: "Time invested", value: `${(weeklyMinutes / 60).toFixed(1)}h`, detail: "Recent logged activity", icon: "◷", tone: "amber" },
   ];
 
-  return { categories: categoryData, goals: goalData, dueCheckIns, remindersReady, activities: activityData, userEmail: email, dataMode: "connected", overviewMetrics: metrics };
+  return { categories: categoryData, goals: goalData, dueCheckIns, dueKnowledgeReviews, remindersReady, knowledgeReady, activities: activityData, userEmail: email, dataMode: "connected", overviewMetrics: metrics };
 }

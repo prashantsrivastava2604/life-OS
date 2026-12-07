@@ -56,10 +56,15 @@ The route composes small presentation components. Dashboard types and data are o
 - Progress metrics
 - Goals
 - Activity history
+- Lightweight spaced recall prompts for user-entered learning notes
+
+### V1.0 knowledge check-ins
+
+V1 includes a focused recall workflow: users save a topic, a question, and its answer; LifeOS brings each question back on an adaptive interval, asks the user to recall before revealing the answer, and schedules the next review from Again/Hard/Good/Easy feedback. Due knowledge reviews can also trigger a phone push reminder. These records are kept separate from development goals and activity history.
 
 ### V2.0: Recall
 
-Recall is a separate knowledge retention and spaced repetition module planned for V2.0. It is intentionally not implemented in V1.0. Keep it as an independent feature area when introduced, with its own routes, components, and data model rather than coupling it to development categories.
+The standalone Recall module remains planned for V2.0. It can add richer learning sources, decks, imports, and dedicated study experiences without coupling them to development categories.
 
 ## Environment variables
 
@@ -73,10 +78,21 @@ See `.env.example`. `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISH
 
 The dashboard uses sample data until a user signs in. After sign-in, it reads that user's categories, goals, and activity entries through RLS. Signed-in users can log activities, create goals, update goal progress, mark goals complete, add development areas, and edit area names, colors, and scores. Goals have an adjustable check-in interval (seven days by default); due check-ins appear when you open LifeOS, and refresh every 15 minutes while the page is open.
 
-If you already ran the schema before goal check-ins were added, run `supabase/migrations/20261207_goal_check_ins.sql` in the SQL Editor to add the reminder columns. New installations can keep using `supabase/schema.sql`.
+If you already ran the schema before goal check-ins were added, run `supabase/migrations/20261207_goal_check_ins.sql` in the SQL Editor to add the reminder columns. Then run `supabase/migrations/20261207_push_notifications.sql`, followed by `supabase/migrations/20261207_knowledge_reviews.sql`. New installations can keep using `supabase/schema.sql`.
+
+### Phone push reminders
+
+LifeOS can send OS-level web push reminders to devices that opt in. The app must be served over HTTPS. Android browsers support web push; on iPhone/iPad, install LifeOS using **Add to Home Screen**, open the installed app, then enable reminders (iOS/iPadOS 16.4 or later). A browser permission prompt alone is not enough on iPhone.
+
+1. Generate a VAPID key pair with `npx web-push generate-vapid-keys`.
+2. Set `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` in your local environment and in the Vercel project's server environment. Never expose the private key in a `NEXT_PUBLIC_` variable.
+3. Set a long random `CRON_SECRET` in the Vercel environment. Vercel Cron calls `/api/push/send-due` daily at 09:00 India Standard Time. Hobby plan schedules are daily with up to about an hour of timing variation; more frequent schedules require a plan that supports them.
+4. Deploy the app, sign in on your phone, and tap **Enable phone reminders**. Each device is stored separately and can be turned off from that device.
+
+The sender checks due goals and knowledge reviews and sends at most one push per device for each due time. The separate V2 Recall module remains a later addition.
 
 ## Security and deployment
 
 Environment files are ignored by Git; only `.env.example` is intentionally tracked. The app has Supabase client code and local project settings, but the database schema must still be applied in the Supabase dashboard. The project can be deployed to Vercel after adding environment variables in the deployment project. GitHub and Vercel have not been connected or verified.
 
-Before production, add password recovery and completed-goal history, refine empty and loading states, and decide whether to add email or push delivery for reminders when LifeOS is closed.
+Before production, verify the Vercel deployment, add password recovery and completed-goal history, and validate push delivery on a real Android device and an installed iPhone web app. GitHub and Vercel have not been connected or verified.

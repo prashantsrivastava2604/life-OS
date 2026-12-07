@@ -135,6 +135,53 @@ export async function answerGoalCheckIn(_previous: ActionState, formData: FormDa
   return { success: answer === "completed" ? "Goal completed. Nice work." : "Got it. I’ll check in again later." };
 }
 
+export async function createKnowledgeItem(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  const supabase = await getAuthenticatedClient();
+  if (!supabase) return { error: "Please sign in before saving a learning review." };
+  const title = value(formData, "title");
+  const prompt = value(formData, "prompt");
+  const answer = value(formData, "answer");
+  if (!title || title.length > 120) return { error: "Add a short topic name (up to 120 characters)." };
+  if (!prompt || prompt.length > 500) return { error: "Add a recall question (up to 500 characters)." };
+  if (!answer || answer.length > 5000) return { error: "Add an answer (up to 5,000 characters)." };
+  const { error } = await supabase.from("knowledge_items").insert({
+    title,
+    prompt,
+    answer,
+    interval_days: 1,
+    next_review_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+  });
+  if (error) return { error: "We couldn’t save this learning review. Please try again." };
+  revalidatePath("/");
+  return { success: "Saved. LifeOS will bring this back for a recall check tomorrow." };
+}
+
+export async function reviewKnowledgeItem(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  const supabase = await getAuthenticatedClient();
+  if (!supabase) return { error: "Please sign in before recording a review." };
+  const id = value(formData, "id");
+  const rating = value(formData, "rating");
+  if (!id || !["again", "hard", "good", "easy"].includes(rating)) return { error: "Choose how well you remembered it." };
+  const { data: item, error: lookupError } = await supabase.from("knowledge_items")
+    .select("id,interval_days,repetition_count,next_review_at").eq("id", id).maybeSingle();
+  if (lookupError) return { error: "We couldn’t load that review. Please try again." };
+  if (!item) return { error: "That learning review wasn’t found." };
+  if (item.next_review_at && Date.parse(item.next_review_at) > Date.now()) return { error: "This review is not due yet." };
+
+  const multiplier = rating === "again" ? 0 : rating === "hard" ? 1.2 : rating === "good" ? 2 : 2.5;
+  const intervalDays = rating === "again" ? 1 : Math.min(3650, Math.max(1, Math.round(item.interval_days * multiplier)));
+  const now = new Date();
+  const { error } = await supabase.from("knowledge_items").update({
+    interval_days: intervalDays,
+    repetition_count: rating === "again" ? 0 : item.repetition_count + 1,
+    last_reviewed_at: now.toISOString(),
+    next_review_at: new Date(now.getTime() + intervalDays * 24 * 60 * 60 * 1000).toISOString(),
+  }).eq("id", item.id);
+  if (error) return { error: "We couldn’t save your review. Please try again." };
+  revalidatePath("/");
+  return { success: `Review saved. We’ll bring it back in ${intervalDays} day${intervalDays === 1 ? "" : "s"}.` };
+}
+
 export async function createCategory(_previous: ActionState, formData: FormData): Promise<ActionState> {
   const supabase = await getAuthenticatedClient();
   if (!supabase) return { error: "Please sign in before adding a development area." };
